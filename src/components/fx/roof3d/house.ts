@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { EAVE_Y, WALL_H, MAIN, WING, WING_RIDGE_Y, deckPolys, eaves, valleys, planeById, isTop, rng } from "./geometry";
 import { stoneTexture, grassTexture, concreteTexture, garageTexture, windowTexture, blobTexture, glowTexture } from "./textures";
+import { buildFoliage } from "./foliage";
 
 /*
  * Everything that isn't the roof covering: limestone walls, white trim, lit windows, a garage, the
@@ -292,9 +293,19 @@ float ln(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+// a second, rotated sample at another scale breaks the 6 m repeat
+vec4 lawnB = texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vLawn * 0.213 + 0.37);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * lawnB.rgb, 0.45);
 float lawnPatch = ln(vLawn * 0.11) * 0.6 + ln(vLawn * 0.37) * 0.4;
 diffuseColor.rgb *= mix(0.72, 1.12, lawnPatch);
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.0, 0.8), smoothstep(0.55, 0.8, ln(vLawn * 0.06 + 7.0)));`,
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.0, 0.8), smoothstep(0.55, 0.8, ln(vLawn * 0.06 + 7.0)));
+// small straw-dry tufts and lusher clover spots
+float lawnTuft = ln(vLawn * 1.3 + 3.1);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.12, 0.78), smoothstep(0.66, 0.86, lawnTuft) * 0.55);
+diffuseColor.rgb *= mix(1.0, 0.86, smoothstep(0.7, 0.9, ln(vLawn * 0.9 + 11.0)));
+// mowing stripes on the yard around the house, fading out with distance
+float lawnBand = smoothstep(0.3, 0.7, abs(fract(vLawn.x / 3.2) * 2.0 - 1.0));
+diffuseColor.rgb *= mix(1.0, mix(0.9, 1.1, lawnBand), smoothstep(30.0, 18.0, length(vLawn - vec2(0.0, 4.0))));`,
       );
   };
   const PLINTH_R = 13.5;
@@ -353,14 +364,34 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.0, 0.8)
     }
   }
 
-  // ── planting: boxwoods along the walls, live oaks, the neighbours ──
+  // ── planting: boxwoods along the walls and live oaks, as layered leaf cards (foliage.ts) ──
   const r = rng(21);
-  const leaf = mat(new THREE.MeshStandardMaterial({ color: 0x3c4a2a, roughness: 0.95 }));
-  const leafDark = mat(new THREE.MeshStandardMaterial({ color: 0x2c3820, roughness: 0.95 }));
-  const bark = mat(new THREE.MeshStandardMaterial({ color: 0x3a2f26, roughness: 1 }));
-  // foliage: a lumpy sphere (merged so the bumps stay smooth), reused at every scale
+  const shrubs: { x: number; z: number; s: number }[] = [
+    ...[-5.6, -4.4, -3, -1.6, -0.5].map((x) => ({ x, z: WING.z1 + 0.6, s: 0.62 })),
+    ...[5.4, 6.6, 7.6].map((z) => ({ x: 0.55, z, s: 0.5 })),
+    ...[-3.6, 0.3, 3.4].map((z) => ({ x: 7.6, z, s: 0.6 })),
+  ];
+  const oaks = model
+    ? [
+        { x: -10, z: -6, s: 0.95 },
+        { x: 9.6, z: -7.4, s: 0.85 },
+      ]
+    : [
+        { x: -13, z: -3, s: 1.15 },
+        { x: 14.5, z: 9.5, s: 1.05 },
+        { x: 8.5, z: -10.5, s: 1.2 },
+        { x: -19, z: 9, s: 0.95 },
+      ];
+  {
+    const f = buildFoliage({ oaks, shrubs });
+    f.objects.forEach((o) => group.add(o));
+    geos.push(...f.geos);
+    mats.push(...f.mats);
+    texs.push(...f.texs);
+  }
+  // the far tree line keeps simple lumps: it is mostly fog
   const bush = (() => {
-    const ico = new THREE.IcosahedronGeometry(1, 3);
+    const ico = new THREE.IcosahedronGeometry(1, 2);
     ico.deleteAttribute("normal");
     ico.deleteAttribute("uv");
     const g = mergeVertices(ico);
@@ -370,53 +401,13 @@ diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.0, 0.8)
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       const n = Math.sin(v.x * 5.1 + 1.3) * Math.sin(v.y * 4.3 + 0.7) * Math.sin(v.z * 5.7 + 2.1);
-      const m = Math.sin(v.x * 11.7) * Math.sin(v.y * 13.1) * Math.sin(v.z * 12.3);
-      v.multiplyScalar(1 + n * 0.16 + m * 0.06);
+      v.multiplyScalar(1 + n * 0.16);
       p.setXYZ(i, v.x, v.y, v.z);
     }
     g.computeVertexNormals();
     return g;
   })();
   geos.push(bush);
-  const shrub = (x: number, z: number, s: number) => {
-    for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(bush, i % 2 ? leaf : leafDark);
-      m.position.set(x + (r() - 0.5) * s, s * 0.55, z + (r() - 0.5) * s * 0.5);
-      m.scale.set(s * (0.6 + r() * 0.3), s * (0.5 + r() * 0.2), s * (0.55 + r() * 0.3));
-      m.castShadow = m.receiveShadow = true;
-      group.add(m);
-    }
-  };
-  for (const x of [-5.6, -4.4, -3, -1.6, -0.5]) shrub(x, WING.z1 + 0.6, 0.62);
-  for (const z of [5.4, 6.6, 7.6]) shrub(0.55, z, 0.5);
-  for (const z of [-3.6, 0.3, 3.4]) shrub(7.6, z, 0.6);
-
-  const oak = (x: number, z: number, s: number) => {
-    const trunk = new THREE.CylinderGeometry(0.16 * s, 0.3 * s, 3.2 * s, 9);
-    trunk.translate(0, 1.6 * s, 0);
-    trunk.rotateZ((r() - 0.5) * 0.18);
-    trunk.translate(x, 0, z);
-    add(trunk, bark);
-    for (let i = 0; i < 34; i++) {
-      const m = new THREE.Mesh(bush, r() < 0.55 ? leaf : leafDark);
-      const a = r() * Math.PI * 2;
-      const d = Math.sqrt(r()) * 3.6 * s;
-      m.position.set(x + Math.cos(a) * d, (3.4 + r() * 2.2) * s - d * d * 0.07, z + Math.sin(a) * d * 0.85);
-      const k = (0.7 + r() * 0.65) * s;
-      m.scale.set(k * 1.25, k * 0.8, k * 1.15);
-      m.castShadow = m.receiveShadow = true;
-      group.add(m);
-    }
-  };
-  if (model) {
-    oak(-10, -6, 0.95);
-    oak(9.6, -7.4, 0.85);
-  } else {
-    oak(-13, -3, 1.15);
-    oak(14.5, 9.5, 1.05);
-    oak(8.5, -10.5, 1.2);
-    oak(-19, 9, 0.95);
-  }
 
   // a tree line far behind, mostly fog: depth without a second neighbourhood to model
   if (!model) {

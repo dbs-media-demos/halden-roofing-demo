@@ -192,6 +192,67 @@ function paintBlob() {
   return tex(c, [1, 1], false);
 }
 
+/**
+ * Leaf clusters for the foliage cards: a 2 × 2 atlas of four different sprays on transparent
+ * ground. Each spray is a few hundred small leaves, lit from above (lighter tips, darker
+ * undersides), with a ragged outline so the cards read as leaves, never as discs.
+ */
+function paintLeaves() {
+  const S = 512,
+    C = S / 2;
+  const [c, g] = canvas(S);
+  const r = rng(11);
+  for (let cell = 0; cell < 4; cell++) {
+    const ox = (cell % 2) * C,
+      oy = Math.floor(cell / 2) * C;
+    g.save();
+    g.beginPath();
+    g.rect(ox + 2, oy + 2, C - 4, C - 4);
+    g.clip();
+    // a spray is several overlapping sub-clumps
+    const clumps = Array.from({ length: 5 + Math.floor(r() * 3) }, () => {
+      const a = r() * Math.PI * 2,
+        d = r() * C * 0.2;
+      return { x: ox + C / 2 + Math.cos(a) * d, y: oy + C / 2 + Math.sin(a) * d * 0.8, R: C * (0.2 + r() * 0.1) };
+    });
+    const leaves: { x: number; y: number; ny: number }[] = [];
+    for (const k of clumps)
+      for (let i = 0; i < 170; i++) {
+        const a = r() * Math.PI * 2,
+          d = Math.sqrt(r()) * k.R;
+        const x = k.x + Math.cos(a) * d,
+          y = k.y + Math.sin(a) * d;
+        leaves.push({ x, y, ny: (y - (oy + C * 0.3)) / (C * 0.6) });
+      }
+    // back to front: darker leaves underneath, lit ones on top
+    leaves.sort((p, q) => q.ny - p.ny);
+    for (const L of leaves) {
+      const len = 7 + r() * 8,
+        wid = 3 + r() * 3;
+      const lit = Math.max(0, Math.min(1, 1 - L.ny)) * 0.7 + r() * 0.3;
+      g.fillStyle = `hsl(${74 + r() * 26} ${26 + r() * 20}% ${12 + lit * 26}%)`;
+      g.save();
+      g.translate(L.x, L.y);
+      g.rotate(r() * Math.PI * 2);
+      g.beginPath();
+      g.ellipse(0, 0, len / 2, wid / 2, 0, 0, Math.PI * 2);
+      g.fill();
+      // a pale edge on the lit side
+      if (lit > 0.55) {
+        g.fillStyle = `hsla(${70 + r() * 20} 40% ${40 + lit * 14}% / 0.5)`;
+        g.beginPath();
+        g.ellipse(0, -wid * 0.18, len / 2.4, wid / 4, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+  const t = tex(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
 type Painted = THREE.Texture | Record<string, THREE.Texture>;
 const painters: (() => void)[] = [];
 
@@ -215,6 +276,7 @@ export const concreteTexture = once(paintConcrete);
 export const garageTexture = once(paintGarage);
 export const windowTexture = once(paintWindow);
 export const blobTexture = once(paintBlob);
+export const leafTexture = once(paintLeaves);
 
 /** Paint every texture ahead of the build, one per idle slot. */
 export async function paintTextures(pause: () => Promise<void>) {
