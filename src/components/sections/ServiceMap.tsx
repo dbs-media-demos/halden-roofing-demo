@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { cities } from "@/content/cities";
 import { site } from "@/lib/site";
 import { SplitReveal, Reveal } from "@/components/ui/Reveal";
+import { isPhone, prefersReducedMotion } from "@/lib/gsap";
 
 /** Equirectangular projection (cos-lat corrected) into a 1000 × 1109 viewBox. */
 const project = (lat: number, lng: number) => ({ x: ((lng + 97.58) / 0.58) * 1000, y: (33.02 - lat) * 2053.7 });
@@ -18,14 +19,58 @@ const lakes = [
   { name: "Grapevine Lake", d: "M840 92 q36 -18 70 -2 q14 14 -8 26 q-34 16 -62 8 q-16 -14 0 -32z" },
 ];
 
+/**
+ * The hail path runs SW → NE along x + y = 1060, from (130, 930) to (930, 130). A city whose dot
+ * lies within the swath is "crossed": `t` is how far along the path it sits (0 → 1), which is when
+ * the storm front reaches it during the sweep.
+ */
+const SWEEP_S = 2.6;
+const crossing = (x: number, y: number) => (Math.abs(x + y - 1060) < 170 ? Math.min(1, Math.max(0, (x - y + 800) / 1600)) : null);
+
+/**
+ * Desktop, motion allowed: the swath is hidden until the map scrolls in ("armed"), then the storm
+ * sweeps across the county once ("sweep") and the towns it crosses pulse copper. Phones, reduced
+ * motion and the server HTML keep the finished, still map.
+ */
+function useSweep() {
+  const ref = useRef<SVGSVGElement>(null);
+  const [phase, setPhase] = useState<"still" | "armed" | "sweep">("still");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || isPhone() || prefersReducedMotion()) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        setPhase("sweep");
+      },
+      { threshold: 0.45 },
+    );
+    // arm (hide the swath) from the observer's first callback, so it never runs as a sync effect
+    const arm = new IntersectionObserver(([e]) => {
+      arm.disconnect();
+      if (!e.isIntersecting) setPhase((p) => (p === "still" ? "armed" : p));
+      io.observe(el);
+    });
+    arm.observe(el);
+    return () => {
+      arm.disconnect();
+      io.disconnect();
+    };
+  }, []);
+  return { ref, phase };
+}
+
 type Props = { activeSlug?: string; headingAs?: "h1" | "h2"; heading?: string; compact?: boolean };
 
 export function ServiceMap({ activeSlug, headingAs = "h2", heading = "Twelve minutes from downtown.", compact }: Props) {
   const [hover, setHover] = useState<string | null>(activeSlug ?? null);
   const hq = project(site.geo.lat, site.geo.lng);
+  const { ref: svgRef, phase } = useSweep();
+  const at = (t: number, extra = 0) => ({ "--t": `${(t * SWEEP_S + extra).toFixed(2)}s` }) as CSSProperties;
 
   const map = (
-    <svg viewBox="-20 0 1220 1109" className="h-auto w-full" role="img" aria-labelledby="map-desc">
+    <svg ref={svgRef} viewBox="-20 0 1220 1109" className={clsx("h-auto w-full", phase !== "still" && `map-${phase}`)} role="img" aria-labelledby="map-desc">
       <desc id="map-desc">
         Stylized map of Tarrant County, Texas, showing the Halden Roofing shop in southwest Fort Worth and the six cities we serve:{" "}
         {cities.map((c) => c.name).join(", ")}.
@@ -39,6 +84,11 @@ export function ServiceMap({ activeSlug, headingAs = "h2", heading = "Twelve min
           <stop offset="0.5" stopColor="var(--copper)" stopOpacity="0.28" />
           <stop offset="1" stopColor="var(--copper)" stopOpacity="0" />
         </linearGradient>
+        <radialGradient id="map-front-fill">
+          <stop offset="0" stopColor="var(--copper-2)" stopOpacity="0.75" />
+          <stop offset="0.45" stopColor="var(--copper)" stopOpacity="0.32" />
+          <stop offset="1" stopColor="var(--copper)" stopOpacity="0" />
+        </radialGradient>
       </defs>
       <rect x="-20" width="1220" height="1109" fill="url(#map-grid)" />
       {/* county */}
@@ -74,7 +124,23 @@ export function ServiceMap({ activeSlug, headingAs = "h2", heading = "Twelve min
         <polygon points="80,900 180,960 980,160 880,100" fill="url(#swath)" />
         <line x1="130" y1="930" x2="930" y2="130" stroke="var(--copper)" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="2 14" className="map-hail" />
       </g>
-      <text x="672" y="410" fill="var(--copper-2)" transform="rotate(-45 672 410)" style={{ fontFamily: "var(--font-plex-mono)", fontSize: 16, letterSpacing: "0.18em" }}>
+      {/* the storm front: crosses the county once when the map scrolls in */}
+      <g className="map-front" aria-hidden>
+        <ellipse rx="150" ry="46" transform="rotate(45)" fill="url(#map-front-fill)" />
+        <g fill="var(--stone)" fillOpacity="0.8">
+          {[
+            [-40, -52],
+            [-12, -18],
+            [18, 8],
+            [44, 40],
+            [-58, -30],
+            [26, 58],
+          ].map(([x, y], k) => (
+            <circle key={k} cx={x} cy={y} r="3" />
+          ))}
+        </g>
+      </g>
+      <text className="map-swath-label" x="672" y="410" fill="var(--copper-2)" transform="rotate(-45 672 410)" style={{ ...at(0.66, 0.2), fontFamily: "var(--font-plex-mono)", fontSize: 16, letterSpacing: "0.18em" }}>
         TYPICAL SPRING HAIL PATH
       </text>
 
@@ -85,9 +151,11 @@ export function ServiceMap({ activeSlug, headingAs = "h2", heading = "Twelve min
       {cities.map((c) => {
         const p = project(c.lat, c.lng);
         const on = hover === c.slug;
+        const t = crossing(p.x, p.y);
         return (
-          <g key={c.slug} style={{ transition: "opacity .4s" }} opacity={hover && !on ? 0.45 : 1}>
-            <circle cx={p.x} cy={p.y} r={on ? 16 : 10} fill={on ? "var(--copper)" : "var(--stone)"} style={{ transition: "r .4s, fill .4s" }} />
+          <g key={c.slug} data-hit={t != null || undefined} style={{ transition: "opacity .4s", ...(t != null ? at(t) : null) }} opacity={hover && !on ? 0.45 : 1}>
+            {t != null && <circle cx={p.x} cy={p.y} r="12" className="map-hit-ring" fill="none" stroke="var(--copper-2)" strokeWidth="3" />}
+            <circle cx={p.x} cy={p.y} r={on ? 16 : 10} fill={on ? "var(--copper)" : "var(--stone)"} className="map-dot" style={{ transition: "r .4s, fill .4s" }} />
             <circle cx={p.x} cy={p.y} r="4" fill="var(--ink)" />
             <text
               x={c.slug === "keller" ? p.x - 24 : p.x + 24}

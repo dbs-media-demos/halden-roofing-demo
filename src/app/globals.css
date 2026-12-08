@@ -1042,8 +1042,105 @@ html.lenis body {
     stroke-dashoffset: -160;
   }
 }
-.map-hail {
-  animation: hail-march 4s linear infinite;
+/* The hail path: still by default (phones, reduced motion, server HTML). On desktop it is hidden
+   until the map scrolls in ("armed"), then the storm crosses the county once ("sweep") and settles. */
+.map-front {
+  opacity: 0;
+}
+.map-armed .map-swath,
+.map-armed .map-swath-label {
+  opacity: 0;
+}
+.map-sweep .map-swath {
+  animation: map-swath-in 2.6s linear both;
+}
+.map-sweep .map-hail {
+  animation: hail-march 0.85s linear 3;
+}
+.map-sweep .map-front {
+  animation: map-front 2.6s linear both;
+}
+.map-sweep .map-swath-label {
+  animation: map-label-in 0.8s ease var(--t) both;
+}
+@keyframes map-label-in {
+  from {
+    opacity: 0;
+  }
+}
+.map-sweep [data-hit] .map-dot {
+  animation: map-hit 1.3s var(--ease-out-expo) var(--t);
+}
+.map-sweep [data-hit] text {
+  animation: map-hit-label 1.6s ease var(--t);
+}
+.map-sweep .map-hit-ring {
+  animation: map-hit-ring 1.4s var(--ease-out-expo) var(--t) both;
+}
+.map-hit-ring {
+  opacity: 0;
+}
+@keyframes map-swath-in {
+  /* revealed from the southwest corner to the northeast, behind the front */
+  from {
+    clip-path: inset(100% 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes map-front {
+  0% {
+    transform: translate(110px, 950px);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(950px, 110px);
+    opacity: 0;
+  }
+}
+@keyframes map-hit {
+  0% {
+    fill: var(--stone);
+    r: 10;
+  }
+  18% {
+    fill: var(--copper-2);
+    r: 19;
+  }
+  60% {
+    fill: var(--copper);
+  }
+  100% {
+    fill: var(--stone);
+    r: 10;
+  }
+}
+@keyframes map-hit-label {
+  0%,
+  100% {
+    fill: var(--stone);
+  }
+  15%,
+  55% {
+    fill: var(--copper-2);
+  }
+}
+@keyframes map-hit-ring {
+  0% {
+    r: 12;
+    opacity: 0.95;
+  }
+  100% {
+    r: 70;
+    opacity: 0;
+  }
 }
 @keyframes map-ping {
   0% {
