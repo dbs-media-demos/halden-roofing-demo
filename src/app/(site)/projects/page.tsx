@@ -66,7 +66,7 @@ export default function ProjectsPage() {
                       alt={`${p.title} — ${p.material}`}
                       fill
                       sizes="(min-width: 768px) 48vw, 100vw"
-                      className="object-cover transition-transform duration-1000 ease-[var(--ease-out-expo)] group-hover:scale-105"
+                      className="ph-par object-cover transition-transform duration-1000 ease-[var(--ease-out-expo)] group-hover:scale-105"
                     />
                   </div>
                 </ViewTransition>

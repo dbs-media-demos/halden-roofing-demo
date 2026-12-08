@@ -2366,3 +2366,45 @@ html[data-loading] .mark-draw * {
     height: 2.75rem;
   }
 }
+
+/* ─────────────────────── phones: light photo parallax ───────────────────────
+   CSS scroll-driven only (no JS, no listeners, compositor-run translate), ~10% of the photo's
+   height, the photo a little taller than its frame. Where unsupported, or with reduced motion,
+   the photos simply stay still. Desktop has its own (GSAP) and never matches this block. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and ((max-width: 767px) or (pointer: coarse)) {
+    @keyframes ph-par {
+      from {
+        translate: 0 -5%;
+      }
+      to {
+        translate: 0 5%;
+      }
+    }
+    @keyframes ph-par-hero {
+      to {
+        translate: 0 10%;
+      }
+    }
+    /* the hero house photo sinks a little as the page scrolls past it */
+    .hero-window img {
+      animation: ph-par-hero linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 100svh;
+    }
+    /* project rail: the rail scrolls sideways, so the cards follow the section's own view timeline */
+    .ph-pin {
+      view-timeline: --ph-rail block;
+    }
+    .ph-pin [data-card-img] {
+      animation: ph-par linear both;
+      animation-timeline: --ph-rail;
+    }
+    /* /projects: each case-study photo in its own frame */
+    .ph-par {
+      scale: 1.12;
+      animation: ph-par linear both;
+      animation-timeline: view();
+    }
+  }
+}

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { stormSteps } from "@/content/company";
+import { stormSteps, warrantyNo } from "@/content/company";
 import { ScrollTrigger, isPhone, useIdleGSAP } from "@/lib/gsap";
 import { useHouseScene } from "@/lib/use-house-scene";
 import { SplitReveal, Reveal } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
-import { StormProof, warrantyNo } from "@/components/sections/StormProof";
 import { useBiz } from "@/components/preview/BizContext";
+
+// desktop only: rendered once the scroll wiring is up, so phones never fetch the chunk
+const StormProof = lazy(() => import("@/components/sections/StormProof").then((m) => ({ default: m.StormProof })));
 
 const logs = [
   "INSPECTION · 21-POINT · SLOPES 4/4",
@@ -49,6 +51,7 @@ export function StormStory() {
   const [near, setNear] = useState(false);
   // The furthest step the visitor has scrolled to (-1 = not yet): its proof slides in, earlier ones stay dimmed.
   const [reached, setReached] = useState(-1);
+  const [desk, setDesk] = useState(false);
 
   // The stills load only once the stage is about a screen away (on phones this section comes early,
   // and native lazy loading would fetch them with the first screen).
@@ -109,6 +112,7 @@ export function StormStory() {
     () => {
       const els = root.current?.querySelectorAll<HTMLElement>("[data-step]");
       if (!els) return;
+      setDesk(true);
       els.forEach((el, i) => {
         ScrollTrigger.create({
           trigger: el,
@@ -235,7 +239,14 @@ export function StormStory() {
                 </p>
                 <h3 className={clsx("t-h2 mt-4 !text-[length:var(--step-h,clamp(1.8rem,3.2vw,3.2rem))] transition-colors duration-700", i === step ? "text-stone" : "text-stone/55")}>{s.title}</h3>
                 <p className="t-lead mt-5 max-w-md text-muted">{s.text}</p>
-                <StormProof i={i} state={i > reached ? "off" : i === step ? "on" : "past"} />
+                {/* the proof's room is kept in the server HTML, so nothing moves when it arrives */}
+                <div className="ph-hide mt-8 min-h-[11.5rem]">
+                  {desk && (
+                    <Suspense fallback={null}>
+                      <StormProof i={i} state={i > reached ? "off" : i === step ? "on" : "past"} />
+                    </Suspense>
+                  )}
+                </div>
               </li>
             ))}
           </ol>

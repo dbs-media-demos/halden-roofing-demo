@@ -5,7 +5,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { photos } from "@/lib/photos";
 import { prefersReducedMotion } from "@/lib/gsap";
 import { useBiz } from "@/components/preview/BizContext";
-import { initialsOf, type Biz } from "@/lib/biz-core";
+import { warrantyNo } from "@/content/company";
 
 /** off = not reached yet, on = the active step, past = reached earlier (stays, dimmed) */
 export type ProofState = "off" | "on" | "past";
@@ -15,11 +15,12 @@ const d = (i: number) => ({ "--i": i }) as CSSProperties;
 /**
  * One small piece of paperwork under each storm-story step (desktop only): what the homeowner
  * actually gets at that step. It slides in the first time its step becomes active and stays,
- * dimmed, once the story moves on, so the right-hand column never runs empty.
+ * dimmed, once the story moves on, so the right-hand column never runs empty. Its own chunk,
+ * loaded on desktop only (StormStory), so phones never download it.
  */
 export function StormProof({ i, state }: { i: number; state: ProofState }) {
   return (
-    <div aria-hidden data-state={state} className="storm-proof ph-hide mt-8 max-w-md">
+    <div aria-hidden data-state={state} className="storm-proof max-w-md">
       {i === 0 && <Inspection />}
       {i === 1 && <PhotoReport />}
       {i === 2 && <ScopeLine />}
@@ -223,10 +224,6 @@ function NailCounter({ state }: { state: ProofState }) {
 }
 
 /** Step 7: the warranty certificate, sealed. */
-/** "HR-10482" on the concept site, the lead's own initials on a preview */
-export const warrantyNo = (biz: Pick<Biz, "name" | "shortName">) =>
-  `${(initialsOf(biz.shortName || biz.name).replace(/[^A-Z]/g, "") || "HR").slice(0, 3)}-10482`;
-
 function WarrantyCard() {
   const biz = useBiz();
   const town = [biz.address.city || biz.area, biz.address.region].filter(Boolean).join(", ");

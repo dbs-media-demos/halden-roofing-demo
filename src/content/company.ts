@@ -1,3 +1,5 @@
+import { initialsOf, type Biz } from "@/lib/biz-core";
+
 import type { PhotoKey } from "@/lib/photos";
 
 export const stormSteps = [
@@ -37,6 +39,10 @@ export const stormSteps = [
     text: "Up to 25 years of workmanship coverage, registered to your address, transferable if you sell. We're 12 minutes away when you need us.",
   },
 ] as const;
+
+/** The storm story's warranty number: "HR-10482" on the concept site, the lead's own initials on a preview */
+export const warrantyNo = (biz: Pick<Biz, "name" | "shortName">) =>
+  `${(initialsOf(biz.shortName || biz.name).replace(/[^A-Z]/g, "") || "HR").slice(0, 3)}-10482`;
 
 export const stormChaserFlags = [
   { flag: "Knocks on your door the day after a storm", halden: "We don't door-knock. You call us — or a neighbor does." },
