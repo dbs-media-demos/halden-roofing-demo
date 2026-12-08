@@ -7,6 +7,8 @@ import { ScrollTrigger, isPhone, useIdleGSAP } from "@/lib/gsap";
 import { useHouseScene } from "@/lib/use-house-scene";
 import { SplitReveal, Reveal } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
+import { StormProof, warrantyNo } from "@/components/sections/StormProof";
+import { useBiz } from "@/components/preview/BizContext";
 
 const logs = [
   "INSPECTION · 21-POINT · SLOPES 4/4",
@@ -15,7 +17,7 @@ const logs = [
   "TEST SQUARE 10×10 · 11 HITS · ADJUSTER ✓",
   "DAY 1 · 07:00 TEAR-OFF · 16:40 DRIED-IN",
   "SWEEP #2 COMPLETE · 1,284 NAILS COLLECTED",
-  "WARRANTY #HR-10482 · 25 YRS · REGISTERED",
+  "WARRANTY #{no} · 25 YRS · REGISTERED",
 ];
 
 /**
@@ -39,11 +41,14 @@ const stills = [
  */
 export function StormStory() {
   const root = useRef<HTMLElement>(null);
+  const biz = useBiz();
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [step, setStep] = useState(0);
   const stepRef = useRef(step);
   const [near, setNear] = useState(false);
+  // The furthest step the visitor has scrolled to (-1 = not yet): its proof slides in, earlier ones stay dimmed.
+  const [reached, setReached] = useState(-1);
 
   // The stills load only once the stage is about a screen away (on phones this section comes early,
   // and native lazy loading would fetch them with the first screen).
@@ -109,7 +114,11 @@ export function StormStory() {
           trigger: el,
           start: "top 62%",
           end: "bottom 62%",
-          onToggle: (self) => self.isActive && setStep(i),
+          onToggle: (self) => {
+            if (!self.isActive) return;
+            setStep(i);
+            setReached((r) => Math.max(r, i));
+          },
         });
       });
     },
@@ -205,7 +214,7 @@ export function StormStory() {
                 aria-hidden
                 className="t-spec anim-fade absolute bottom-3 right-3 max-w-[90%] rounded-full bg-ink/75 px-3 py-1.5 text-[0.64rem] text-stone backdrop-blur md:bottom-5 md:right-5 md:text-[0.72rem]"
               >
-                <span className="text-copper-2">●</span> {logs[step]}
+                <span className="text-copper-2">●</span> {logs[step].replace("{no}", warrantyNo(biz))}
               </p>
             </div>
           </div>
@@ -226,6 +235,7 @@ export function StormStory() {
                 </p>
                 <h3 className={clsx("t-h2 mt-4 !text-[length:var(--step-h,clamp(1.8rem,3.2vw,3.2rem))] transition-colors duration-700", i === step ? "text-stone" : "text-stone/55")}>{s.title}</h3>
                 <p className="t-lead mt-5 max-w-md text-muted">{s.text}</p>
+                <StormProof i={i} state={i > reached ? "off" : i === step ? "on" : "past"} />
               </li>
             ))}
           </ol>

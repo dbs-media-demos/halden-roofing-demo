@@ -906,6 +906,135 @@ html.lenis body {
     opacity: 0.4;
   }
 }
+/* ─────────────────────── storm story: proof under each step ─────────────────────── */
+
+/* off → slides in from the timeline when its step first turns active → past (stays, dimmed) */
+.storm-proof {
+  opacity: 0;
+  transform: translate3d(-1.5rem, 0, 0);
+  transition:
+    opacity 0.6s ease,
+    transform 0.9s var(--ease-out-expo);
+}
+.storm-proof[data-state="on"] {
+  opacity: 1;
+  transform: none;
+}
+.storm-proof[data-state="past"] {
+  opacity: 0.42;
+  transform: none;
+}
+.sp-card {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--ink) 55%, transparent);
+  box-shadow:
+    0 1px 0 rgb(242 238 231 / 0.05) inset,
+    0 18px 40px -22px rgb(0 0 0 / 0.7);
+}
+/* the pieces inside follow one after another (--i) */
+.sp-row {
+  opacity: 0;
+  transform: translate3d(0, 0.5rem, 0);
+  transition:
+    opacity 0.45s ease,
+    transform 0.6s var(--ease-out-expo);
+  transition-delay: calc(0.25s + var(--i, 0) * 0.16s);
+}
+.sp-tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.35s ease-out;
+  transition-delay: calc(0.4s + var(--i, 0) * 0.16s);
+}
+.sp-slope {
+  fill: var(--copper);
+  fill-opacity: 0;
+  transition: fill-opacity 0.4s ease;
+  transition-delay: calc(0.3s + var(--i, 0) * 0.22s);
+}
+.sp-circle {
+  fill: none;
+  stroke: #e0623a;
+  stroke-width: 2.6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(-80deg);
+  transition: stroke-dashoffset 0.6s ease-out;
+  transition-delay: calc(0.35s + var(--i, 0) * 0.3s);
+}
+.sp-hit {
+  fill: #f2eee7;
+  font: 600 13px var(--font-plex-mono);
+  opacity: 0;
+  transition: opacity 0.3s ease calc(0.5s + var(--i, 0) * 0.3s);
+}
+.sp-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--copper) 16%, transparent);
+  border-left: 2px solid var(--copper);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s var(--ease-out-expo) 0.3s;
+}
+.sp-stamp {
+  padding: 0.2rem 0.45rem;
+  border: 1.5px solid var(--copper-2);
+  border-radius: 2px;
+  color: var(--copper-2);
+  opacity: 0;
+  transform: scale(1.6) rotate(-8deg);
+  transition:
+    opacity 0.2s ease 1s,
+    transform 0.45s var(--ease-out-expo) 1s;
+}
+.sp-bar {
+  transform: scaleX(0);
+  transition: transform 1.6s var(--ease-in-out-quart) 0.3s;
+}
+.sp-warranty::after {
+  /* a slow glint across the certificate */
+  content: "";
+  position: absolute;
+  inset: -50% auto -50% -40%;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgb(242 238 231 / 0.09), transparent);
+  transform: translateX(0) rotate(12deg);
+  pointer-events: none;
+}
+.sp-seal {
+  transform: scale(0) rotate(-40deg);
+  transition: transform 0.8s var(--ease-out-expo) 0.35s;
+}
+.storm-proof:not([data-state="off"]) :is(.sp-row, .sp-hit) {
+  opacity: 1;
+  transform: none;
+}
+.storm-proof:not([data-state="off"]) :is(.sp-tick path, .sp-circle) {
+  stroke-dashoffset: 0;
+}
+.storm-proof:not([data-state="off"]) .sp-slope {
+  fill-opacity: 0.55;
+}
+.storm-proof:not([data-state="off"]) :is(.sp-bar, .sp-seal) {
+  transform: none;
+}
+.storm-proof:not([data-state="off"]) .sp-line::before {
+  transform: none;
+}
+.storm-proof:not([data-state="off"]) .sp-stamp {
+  opacity: 1;
+  transform: rotate(-4deg);
+}
+.storm-proof[data-state="on"] .sp-warranty::after {
+  transition: transform 1.4s ease 0.9s;
+  transform: translateX(560%) rotate(12deg);
+}
+
 /* ─────────────────────── map ─────────────────────── */
 
 @keyframes hail-march {
